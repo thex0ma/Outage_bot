@@ -1,8 +1,9 @@
 import asyncio
-import scripts.main as sc
+import scripts.schedule as sc
 from com.utills import *
 from aiogram import Bot, Dispatcher
 from com.handler import router
+from database.db import create_db
 
 
 async def main():
@@ -12,6 +13,7 @@ async def main():
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
+    asyncio.run(create_db())
     asyncio.run(main())
     
     
