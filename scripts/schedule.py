@@ -1,5 +1,5 @@
 import requests
-from datetime import datetime
+from datetime import datetime, timedelta
 
 BASE_URL = "https://be-svitlo.oe.if.ua"
 
@@ -18,6 +18,7 @@ def get_schedule(queue_code: str): # Receive schedule list
     r.raise_for_status()
     return r.json()
 
+
 def get_day_schedule(schedule_data, index: int):
     if index >= len(schedule_data):
         return None
@@ -30,8 +31,13 @@ def extract_shutdown_hours(day_data, queue_code: str):
     queue_data = queues.get(queue_code, [])
     return [item["shutdownHours"] for item in queue_data]
 
-
-from datetime import datetime, timedelta
+def update_schedule(queue_code: str):
+    schedule = get_schedule(queue_code)
+    list = []
+    for data in schedule:
+        data['scheduleApprovedSince']
+        list.append((data['eventDate'], data['scheduleApprovedSince']))
+    return list
 
 
 def get_text_schedule(queue_code: str):

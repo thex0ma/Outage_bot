@@ -1,4 +1,5 @@
 import aiosqlite as sq 
+from scripts.schedule import update_schedule as sc
 
 database = 'database/data.db'
 
@@ -7,14 +8,18 @@ async def create_db():
         await db.execute('''
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY,
-                queue_code TEXT DEFAULT NONE,
+                queue_code TEXT DEFAULT NULL,
                 subs BOOL DEFAULT FALSE
             )''')
         await db.execute('''
             CREATE TABLE IF NOT EXISTS queues (
                 q_code TEXT PRIMARY KEY,
-                q_schedule TEXT DEFAULT NONE,
+                q_schedule TEXT DEFAULT NULL
                 )''')
+        
+        queues = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2']
+        for i in queues:
+            await db.execute('INSERT OR IGNORE INTO queues (q_code) VALUES (?)', (i,))
         await db.commit()
         
 async def add_user(user_id: int, queue: int):
@@ -37,9 +42,16 @@ async def get_all_users():
         cursor = await db.execute('SELECT id, queue_code FROM users')
         return await cursor.fetchall() 
 
-async def add_queue():
+async def set_queue():
     async with sq.connect(database) as db:
-        queues = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2']
-        for i in queues
-        await db.execute('INSERT INTO queues (q_code) VALUES (?)', (queue_code,))
+        
+        list = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2']
+        for i in list:
+            schedule = sc.update_schedule(i)
+            await db.execute('UPDATE queues SET q_schedule = ? WHERE q_code = ?', (schedule, i))
         await db.commit()
+        
+async def get_schedule(queue_code: str):
+    async with sq.connect(database) as db:
+        cursor = await db.execute('SELECT q_schedule FROM queues WHERE q_code = ?', (queue_code,))
+        return await cursor.fetchone()

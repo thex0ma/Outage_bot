@@ -41,7 +41,6 @@ async def schedule_info(message: Message):
         return
     else:
         queue = data[1]
-        
         schedule = sc.get_text_schedule(queue)
         await message.answer(f'Графік відключення для {queue}:\n{schedule}')
         
