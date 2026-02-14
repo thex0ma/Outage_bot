@@ -1,5 +1,6 @@
 import aiosqlite as sq 
-from scripts.schedule import update_schedule as sc
+import json
+from scripts.schedule import update_schedule 
 
 database = 'database/data.db'
 
@@ -24,12 +25,12 @@ async def create_db():
         
 async def add_user(user_id: int, queue: int):
     async with sq.connect(database) as db:
-        await db.execute('INSERT INTO users (id, queue_code) VALUES (?, ?)', (user_id, queue))
+        await db.execute('INSERT INTO users (id, queue_code) VALUES (?, ?)', (user_id, queue,))
         await db.commit()
         
 async def set_user(user_id: int, queue: int):
     async with sq.connect(database) as db:
-        await db.execute('UPDATE users SET queue_code = ? WHERE id = ?', (queue, user_id))
+        await db.execute('UPDATE users SET queue_code = ? WHERE id = ?', (queue, user_id,))
         await db.commit()
 
 async def get_user(user_id: int):
@@ -47,8 +48,9 @@ async def set_queue():
         
         list = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2']
         for i in list:
-            schedule = sc.update_schedule(i)
-            await db.execute('UPDATE queues SET q_schedule = ? WHERE q_code = ?', (schedule, i))
+            schedule = update_schedule(i)
+            string_schedule = json.dumps(schedule)
+            await db.execute('UPDATE queues SET q_schedule = ? WHERE q_code = ?', (string_schedule, i,))
         await db.commit()
         
 async def get_schedule(queue_code: str):

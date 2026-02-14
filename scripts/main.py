@@ -1,24 +1,45 @@
 import database.db as db
 import asyncio
-from schedule import update_schedule, get_text_schedule
-from bot import bot
+import json
+import scripts.schedule as sc
+from com.loader import bot
+from collections import defaultdict
+
 
 async def sender():
     while True:
-        try:
-            for user in data:
-                id = user[0]
-                queue = user[1]
-                data = await db.get_all_users()
-                schedule = await update_schedule(queue)
-                old_schedule = await db.get_schedule(queue)
-                if schedule != old_schedule:
-                    # send message to user with id about new schedule
-                    await bot.send_message(id, f"Новий графік для черги {queue}: {get_text_schedule(queue)}")
-                    await asyncio.sleep(0.8)
+            users = await db.get_all_users()
+
+            # групуємо користувачів по чергах
+            queues = defaultdict(list)
+            for user_id, queue_code in users:
+                if queue_code:
+                    queues[queue_code].append(user_id)
+
+            for queue_code, user_ids in queues.items():
+
+                # отримуємо новий графік
+                new_schedule = sc.update_schedule(queue_code)
+                new_schedule = json.dumps(new_schedule)
+                # отримуємо старий графік
+                old_schedule_data = await db.get_schedule(queue_code)
+                old_schedule = old_schedule_data[0] if old_schedule_data else None
+                print(old_schedule, new_schedule)
+
+                if new_schedule != old_schedule:
+
+                    text = sc.get_text_schedule(queue_code)
+
+                    for user_id in user_ids:
+                        try:
+                            await bot.send_message(
+                                user_id,
+                                f"⚡ Новий графік для черги {queue_code}:\n\n{text}"
+                            )
+                            await asyncio.sleep(0.5)
+                        except Exception as e:
+                            print(f"Помилка надсилання {user_id}: {e}")
+
+            # після перевірки оновлюємо всі черги
             await db.set_queue()
-        except Exception as e:
-            print(f"Error in scripts.main: {e}")
-        await asyncio.sleep(120)
-            
-            
+            await asyncio.sleep(120)

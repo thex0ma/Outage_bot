@@ -33,11 +33,11 @@ def extract_shutdown_hours(day_data, queue_code: str):
 
 def update_schedule(queue_code: str):
     schedule = get_schedule(queue_code)
-    list = []
+    result = []
     for data in schedule:
         data['scheduleApprovedSince']
-        list.append((data['eventDate'], data['scheduleApprovedSince']))
-    return list
+        result.append((data['eventDate'], data['scheduleApprovedSince']))
+    return result
 
 
 def get_text_schedule(queue_code: str):
