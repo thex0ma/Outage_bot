@@ -223,8 +223,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-=======
->>>>>>> 3baa4b4 (Initial commit)
 .env
 .env.local
 .env.development.local

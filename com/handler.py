@@ -42,9 +42,26 @@ async def schedule_info(message: Message, bot: Bot):
     else:
         queue = data[1]
         # await message.answer(f'Графік відключення для {queue}:\n{schedule}')
+        table = sc.get_text_schedule(queue)
+        rich_message = InputRichMessage(
+            blocks=[
+                InputRichBlockSectionHeading(
+                    text=f"⚡ ГРАФІК ВІДКЛЮЧЕНЬ",
+                    size=2
+                ),
+                InputRichBlockPullQuotation(
+                    text=f"За чергою {queue} — графік відключень світла."
+                ),
+                InputRichBlockDivider(),
+                table
+            ]
+        )
+
+        
+        print(InputRichBlockSectionHeading.model_json_schema()["properties"])
         await bot.send_rich_message(
             chat_id=id,
-            rich_message=sc.get_text_schedule(queue)
+            rich_message=rich_message
             )
         
 @router.message(F.text == '🔔 Нагадування')

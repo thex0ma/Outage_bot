@@ -132,11 +132,4 @@ def get_text_schedule(queue_code: str):
         is_compact=True
     )
 
-    return InputRichMessage(
-        blocks=[
-            InputRichBlockParagraph(
-                text=f"Графік відключень — черга {queue_code}"
-            ),
-            table
-        ]
-    )
+    return table

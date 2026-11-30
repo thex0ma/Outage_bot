@@ -3,6 +3,7 @@ import asyncio
 import json
 import scripts.schedule as sc
 from com.loader import bot
+from aiogram.types import InputRichMessage, InputRichBlockSectionHeading, InputRichBlockPullQuotation, InputRichBlockDivider
 from collections import defaultdict
 
 
@@ -30,9 +31,23 @@ async def sender():
 
                     for user_id in user_ids:
                         try:
+                            table = sc.get_text_schedule(queue_code)
+                            rich_message = InputRichMessage(
+                                blocks=[
+                                    InputRichBlockSectionHeading(
+                                        text=f"⚡ ГРАФІК ВІДКЛЮЧЕНЬ",
+                                        size=2
+                                    ),
+                                    InputRichBlockPullQuotation(
+                                        text=f"Черга {queue_code} — графік успішно оновлено."
+                                    ),
+                                    InputRichBlockDivider(),
+                                    table
+                                ]
+                            )
                             await bot.send_rich_message(
                                         chat_id=user_id,
-                                        rich_message=sc.get_text_schedule(queue_code)
+                                        rich_message=rich_message
                                         )
                             await asyncio.sleep(0.5)
                         except Exception as e:
