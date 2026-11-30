@@ -1,0 +1,9 @@
+os
+aiogram
+asyncio
+python-dotenv
+json
+collections
+aiosqlite
+requests
+datetime

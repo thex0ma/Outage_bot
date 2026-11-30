@@ -1,5 +1,8 @@
+﻿import os
+from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher
-from com.utills import token
 
-bot = Bot(token=token)
+load_dotenv()
+
+bot = Bot(token=os.getenv("TOKEN"))
 dp = Dispatcher()

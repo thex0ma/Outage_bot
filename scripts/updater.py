@@ -28,14 +28,12 @@ async def sender():
 
                 if new_schedule != old_schedule:
 
-                    text = sc.get_text_schedule(queue_code)
-
                     for user_id in user_ids:
                         try:
-                            await bot.send_message(
-                                user_id,
-                                f"⚡ Новий графік для черги {queue_code}:\n\n{text}"
-                            )
+                            await bot.send_rich_message(
+                                        chat_id=user_id,
+                                        rich_message=sc.get_text_schedule(queue_code)
+                                        )
                             await asyncio.sleep(0.5)
                         except Exception as e:
                             print(f"Помилка надсилання {user_id}: {e}")

@@ -3,8 +3,8 @@ import com.keyboard as kb
 import scripts.schedule as sc
 import database.db as db
 from aiogram import F 
-from aiogram.types import Message, CallbackQuery
-from aiogram import Router
+from aiogram.types import *
+from aiogram import Router, Bot
 from aiogram.filters import Command, CommandStart
 from com.utills import *
 
@@ -33,7 +33,7 @@ async def show_schedule(message: Message):
     await message.answer('Обери свою чергу та будь в курсі 💡', reply_markup=kb.queue)
 
 @router.message(F.text == '⚡ Графік відключення світла')
-async def schedule_info(message: Message):
+async def schedule_info(message: Message, bot: Bot):
     id = message.from_user.id
     data = await db.get_user(id)
     if data is None:
@@ -41,8 +41,11 @@ async def schedule_info(message: Message):
         return
     else:
         queue = data[1]
-        schedule = sc.get_text_schedule(queue)
-        await message.answer(f'Графік відключення для {queue}:\n{schedule}')
+        # await message.answer(f'Графік відключення для {queue}:\n{schedule}')
+        await bot.send_rich_message(
+            chat_id=id,
+            rich_message=sc.get_text_schedule(queue)
+            )
         
 @router.message(F.text == '🔔 Нагадування')
 async def remind(message: Message):

@@ -1,6 +1,6 @@
 import asyncio
 import scripts.schedule as sc
-from scripts.main import sender
+from scripts.updater import sender
 from com.utills import *
 from aiogram import Bot, Dispatcher
 from com.handler import router
@@ -14,6 +14,7 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(create_db())
+    print("Database created successfully.")
     asyncio.run(main())
     
     

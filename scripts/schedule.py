@@ -1,5 +1,13 @@
 import requests
+from aiogram import Bot
+from aiogram.types import (
+    InputRichBlockTable,
+    RichBlockTableCell,
+    InputRichMessage,
+    InputRichBlockParagraph
+)
 from datetime import datetime, timedelta
+
 
 BASE_URL = "https://be-svitlo.oe.if.ua"
 
@@ -46,6 +54,18 @@ def get_text_schedule(queue_code: str):
     today_str = datetime.now().strftime("%d.%m.%Y")
     tomorrow_str = (datetime.now() + timedelta(days=1)).strftime("%d.%m.%Y")
 
+    today_data = next((d for d in data if d["eventDate"] == today_str), None)
+    tomorrow_data = next((d for d in data if d["eventDate"] == tomorrow_str), None)
+
+    today_hours = extract_shutdown_hours(today_data, queue_code)
+    tomorrow_hours = extract_shutdown_hours(tomorrow_data, queue_code)
+
+def get_text_schedule(queue_code: str):
+    data = get_schedule(queue_code)
+
+    today_str = datetime.now().strftime("%d.%m.%Y")
+    tomorrow_str = (datetime.now() + timedelta(days=1)).strftime("%d.%m.%Y")
+
     today_data = None
     tomorrow_data = None
 
@@ -58,16 +78,65 @@ def get_text_schedule(queue_code: str):
     today_hours = extract_shutdown_hours(today_data, queue_code)
     tomorrow_hours = extract_shutdown_hours(tomorrow_data, queue_code)
 
-    text = f"Черга {queue_code}\n\n"
+    # Формуємо рядки таблиці
+    rows = [
+        [
+            RichBlockTableCell(
+                text="Дата",
+                align="center",
+                valign="middle",
+                is_header=True
+            ),
+            RichBlockTableCell(
+                text="Відключення",
+                align="center",
+                valign="middle",
+                is_header=True
+            )
+        ]
+    ]
 
-    text += "📅 Сьогодні:\n"
-    if today_hours:
-        text += "\n".join(today_hours)
-    else:
-        text += "Немає відключень"
+    # Сьогодні
+    rows.append([
+        RichBlockTableCell(
+            text="📅 Сьогодні",
+            align="left",
+            valign="middle"
+        ),
+        RichBlockTableCell(
+            text="\n".join(today_hours) if today_hours else "Немає відключень",
+            align="center",
+            valign="middle"
+        )
+    ])
 
+    # Завтра
     if tomorrow_hours:
-        text += "\n\n📅 Завтра:\n"
-        text += "\n".join(tomorrow_hours)
+        rows.append([
+            RichBlockTableCell(
+                text="📅 Завтра",
+                align="left",
+                valign="middle"
+            ),
+            RichBlockTableCell(
+                text="\n".join(tomorrow_hours),
+                align="center",
+                valign="middle"
+            )
+        ])
 
-    return text
+    table = InputRichBlockTable(
+        cells=rows,
+        is_bordered=True,
+        is_striped=True,
+        is_compact=True
+    )
+
+    return InputRichMessage(
+        blocks=[
+            InputRichBlockParagraph(
+                text=f"Графік відключень — черга {queue_code}"
+            ),
+            table
+        ]
+    )
