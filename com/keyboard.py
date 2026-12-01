@@ -11,15 +11,30 @@ queue_codes = {
 }
 
 
-main_menu = ReplyKeyboardMarkup(
-    keyboard=[
+
+
+def get_main_menu(is_owner: bool = False):
+    keyboard = [
         [
             KeyboardButton(text='⚡ Графік відключення світла'),
         ],
         [
             KeyboardButton(text='👥 Змінити чергу'),
             KeyboardButton(text='🔔 Нагадування'),
-        ]], resize_keyboard=True, input_field_placeholder='Оберіть дію')
+        ],
+    ]
+
+    if is_owner:
+        keyboard.append([KeyboardButton(text="🛠 Панель розробника")])
+
+    return ReplyKeyboardMarkup(
+        keyboard=keyboard,
+        resize_keyboard=True,
+        input_field_placeholder='Оберіть дію',
+    )
+
+
+main_menu = get_main_menu()
 
 queue = InlineKeyboardMarkup(
     inline_keyboard=[
@@ -47,4 +62,14 @@ queue = InlineKeyboardMarkup(
             InlineKeyboardButton(text='6.1 черга', callback_data='q6.1'),
             InlineKeyboardButton(text='6.2 черга', callback_data='q6.2'),
         ],
+    ])
+
+dev_select = InlineKeyboardMarkup(
+    inline_keyboard=[
+        [
+            InlineKeyboardButton(text='Завантажити логи', callback_data='dlogs', style='danger')
+        ],
+        [
+            InlineKeyboardButton(text='Усі користувачі бота', callback_data='dusers', style='danger')
+        ]
     ])

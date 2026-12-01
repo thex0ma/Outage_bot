@@ -1,8 +1,12 @@
 import aiosqlite as sq 
 import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from scripts.schedule import update_schedule
 
 database = 'database/data.db'
+KYIV_TZ = ZoneInfo("Europe/Kyiv")
 
 async def create_db():
     async with sq.connect(database) as db:
@@ -59,6 +63,13 @@ async def set_queue():
 
 async def set_queue_schedule(queue_code: str, schedule):
     async with sq.connect(database) as db:
+        snapshot_at = datetime.now(KYIV_TZ).isoformat()
+        schedule = [
+            {**day, 'snapshotAt': snapshot_at}
+            if isinstance(day, dict)
+            else day
+            for day in schedule
+        ]
         string_schedule = json.dumps(
             schedule,
             ensure_ascii=False,

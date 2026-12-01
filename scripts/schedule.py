@@ -122,6 +122,7 @@ def normalize_schedule(queue_code: str, schedule_data):
             normalized.append({
                 "eventDate": event_date,
                 "scheduleApprovedSince": day.get("scheduleApprovedSince"),
+                "snapshotAt": day.get("snapshotAt"),
                 "queues": {
                     queue_code: [
                         {"shutdownHours": item["shutdownHours"]}
@@ -135,6 +136,28 @@ def normalize_schedule(queue_code: str, schedule_data):
     if not normalized:
         return None
     return normalized
+
+
+def get_snapshot_timestamp(schedule_data):
+    normalized = normalize_schedule("", schedule_data)
+    if normalized is None:
+        return None
+
+    snapshot_at = next(
+        (day.get("snapshotAt") for day in normalized if day.get("snapshotAt")),
+        None,
+    )
+    if not snapshot_at:
+        return None
+
+    try:
+        timestamp = datetime.fromisoformat(snapshot_at)
+    except (TypeError, ValueError):
+        return None
+
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=KYIV_TZ)
+    return timestamp.astimezone(KYIV_TZ)
 
 
 def get_hour_snapshot(queue_code: str, schedule_data):
@@ -153,10 +176,22 @@ def get_hour_snapshot(queue_code: str, schedule_data):
 def get_schedule_changes(queue_code: str, old_schedule, new_schedule, now=None):
     old_snapshot = get_hour_snapshot(queue_code, old_schedule)
     new_snapshot = get_hour_snapshot(queue_code, new_schedule)
-    if old_snapshot is None or new_snapshot is None:
+    old_snapshot_at = get_snapshot_timestamp(old_schedule)
+    if old_snapshot is None or new_snapshot is None or old_snapshot_at is None:
         return {}
 
     now = now or datetime.now(KYIV_TZ)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=KYIV_TZ)
+    now = now.astimezone(KYIV_TZ)
+
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    crossed_midnight_during_check = (
+        midnight - timedelta(minutes=15)
+        <= old_snapshot_at
+        < midnight
+        and now <= midnight + timedelta(minutes=15)
+    )
     relevant_dates = {
         now.strftime("%d.%m.%Y"),
         (now + timedelta(days=1)).strftime("%d.%m.%Y"),
@@ -164,6 +199,8 @@ def get_schedule_changes(queue_code: str, old_schedule, new_schedule, now=None):
 
     changes = {}
     for event_date in relevant_dates:
+        if crossed_midnight_during_check and event_date == now.strftime("%d.%m.%Y"):
+            continue
         if event_date not in old_snapshot or event_date not in new_snapshot:
             continue
 

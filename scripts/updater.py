@@ -8,9 +8,14 @@ from collections import defaultdict
 
 
 logger = logging.getLogger(__name__)
+CHECK_INTERVAL_SECONDS = 120
 
 
 async def sender():
+    logger.info(
+        "Schedule updater started; polling interval is %s seconds",
+        CHECK_INTERVAL_SECONDS,
+    )
     while True:
         try:
             users = await db.get_all_users()
@@ -21,12 +26,26 @@ async def sender():
                 if queue_code:
                     queues[queue_code].append(user_id)
 
+            logger.debug(
+                "Updater cycle found %s users across %s queues",
+                len(users),
+                len(queues),
+            )
+
             for queue_code, user_ids in queues.items():
-                # отримуємо новий графік
                 try:
                     new_schedule = await sc.update_schedule(queue_code)
                     if not new_schedule:
+                        logger.warning(
+                            "Schedule API returned no data for queue %s; keeping cached schedule",
+                            queue_code,
+                        )
                         continue
+                    logger.debug(
+                        "Fetched schedule for queue %s for %s users",
+                        queue_code,
+                        len(user_ids),
+                    )
                 except Exception:
                     logger.exception(
                         "Failed to fetch schedule for queue %s",
@@ -34,9 +53,9 @@ async def sender():
                     )
                     continue
 
-                # отримуємо старий графік
                 old_schedule_data = await db.get_schedule(queue_code)
                 old_schedule = old_schedule_data[0] if old_schedule_data else None
+                had_baseline = sc.get_snapshot_timestamp(old_schedule) is not None
                 changes = sc.get_schedule_changes(
                     queue_code,
                     old_schedule,
@@ -44,26 +63,42 @@ async def sender():
                 )
                 await db.set_queue_schedule(queue_code, new_schedule)
 
-                if changes:
-                    changed_dates = ", ".join(sorted(changes))
+                if not had_baseline:
                     logger.info(
-                        "Schedule changed for queue %s: %s",
+                        "Initialized schedule cache for queue %s without sending notifications",
                         queue_code,
-                        changed_dates,
                     )
+
+                if changes:
                     change_lines = []
+                    notification_lines = []
                     for event_date in sorted(changes):
                         change = changes[event_date]
-                        change_lines.append(f"{event_date}:")
+                        change_lines.append(
+                            "%s: added=[%s], removed=[%s]"
+                            % (
+                                event_date,
+                                ", ".join(change["added"]) or "none",
+                                ", ".join(change["removed"]) or "none",
+                            )
+                        )
+                        notification_lines.append(f"{event_date}:")
                         if change["added"]:
-                            change_lines.append(
+                            notification_lines.append(
                                 "Додано — " + ", ".join(change["added"])
                             )
                         if change["removed"]:
-                            change_lines.append(
+                            notification_lines.append(
                                 "Забрано — " + ", ".join(change["removed"])
                             )
-                    change_summary = "\n".join(change_lines)
+                    logger.info(
+                        "Schedule changed for queue %s: %s",
+                        queue_code,
+                        "; ".join(change_lines),
+                    )
+                    change_summary = "\n".join(notification_lines)
+                    delivered = 0
+                    failed = 0
                     for user_id in user_ids:
                         try:
                             table = await sc.get_text_schedule(
@@ -90,13 +125,36 @@ async def sender():
                                 chat_id=user_id,
                                 rich_message=rich_message,
                             )
-                            await asyncio.sleep(0.5)
-                        except Exception:
-                            logger.exception(
-                                "Failed to send schedule update to user %s",
+                            delivered += 1
+                            logger.debug(
+                                "Sent schedule-change notification for queue %s to user %s",
+                                queue_code,
                                 user_id,
                             )
+                        except Exception:
+                            failed += 1
+                            logger.exception(
+                                "Failed to send schedule-change notification for queue %s to user %s",
+                                queue_code,
+                                user_id,
+                            )
+                        await asyncio.sleep(0.5)
+                    logger.info(
+                        "Notification delivery for queue %s completed: sent=%s failed=%s",
+                        queue_code,
+                        delivered,
+                        failed,
+                    )
+                else:
+                    logger.debug(
+                        "No outage-hour changes for queue %s; cache refreshed",
+                        queue_code,
+                    )
         except Exception:
             logger.exception("Unexpected updater cycle failure")
 
-        await asyncio.sleep(120)
+        logger.debug(
+            "Updater cycle complete; sleeping for %s seconds",
+            CHECK_INTERVAL_SECONDS,
+        )
+        await asyncio.sleep(CHECK_INTERVAL_SECONDS)
