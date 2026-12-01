@@ -1,6 +1,6 @@
 import aiosqlite as sq 
 import json
-from scripts.schedule import update_schedule 
+from scripts.schedule import update_schedule
 
 database = 'database/data.db'
 
@@ -45,12 +45,30 @@ async def get_all_users():
 
 async def set_queue():
     async with sq.connect(database) as db:
-        
         list = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2']
         for i in list:
-            schedule = update_schedule(i)
-            string_schedule = json.dumps(schedule)
+            schedule = await update_schedule(i)
+            string_schedule = json.dumps(
+                schedule,
+                ensure_ascii=False,
+                separators=(',', ':'),
+                sort_keys=True,
+            )
             await db.execute('UPDATE queues SET q_schedule = ? WHERE q_code = ?', (string_schedule, i,))
+        await db.commit()
+
+async def set_queue_schedule(queue_code: str, schedule):
+    async with sq.connect(database) as db:
+        string_schedule = json.dumps(
+            schedule,
+            ensure_ascii=False,
+            separators=(',', ':'),
+            sort_keys=True,
+        )
+        await db.execute(
+            'UPDATE queues SET q_schedule = ? WHERE q_code = ?',
+            (string_schedule, queue_code),
+        )
         await db.commit()
         
 async def get_schedule(queue_code: str):

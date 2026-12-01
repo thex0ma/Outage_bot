@@ -1,5 +1,5 @@
 import asyncio
-import scripts.schedule as sc
+import logging
 from scripts.updater import sender
 from com.utills import *
 from aiogram import Bot, Dispatcher
@@ -13,9 +13,16 @@ async def main():
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s:%(lineno)d | >. %(message)s",
+        filename="logs/allbot.log",
+        filemode="w",
+        datefmt="%Y-%m-%d %H:%M:%S",
+        encoding="utf-8",
+        force=True
+        )
+    logging.getLogger().addHandler(logging.StreamHandler())
     asyncio.run(create_db())
-    print("Database created successfully.")
+    logging.getLogger(__name__).info("Database created successfully.")
     asyncio.run(main())
-    
-    
-# Доробити усе до кінця, щоб бот міг працювати, а також додайте функціонал для отримання даних про черги та відключення.

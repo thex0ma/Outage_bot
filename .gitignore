@@ -239,3 +239,4 @@ Thumbs.db
 npm-debug.log*
 test.py
 notes.txt
+tests/
