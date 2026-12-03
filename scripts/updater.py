@@ -2,8 +2,10 @@ import database.db as db
 import asyncio
 import logging
 import scripts.schedule as sc
+import requests
 from com.loader import bot
 from aiogram.types import InputRichMessage, InputRichBlockSectionHeading, InputRichBlockPullQuotation, InputRichBlockDivider
+from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter, TelegramServerError
 from collections import defaultdict
 
 
@@ -46,11 +48,15 @@ async def sender():
                         queue_code,
                         len(user_ids),
                     )
-                except Exception:
-                    logger.exception(
-                        "Failed to fetch schedule for queue %s",
+                except requests.exceptions.RequestException as error:
+                    logger.warning(
+                        "Schedule API request failed for queue %s (%s); keeping cached schedule",
                         queue_code,
+                        type(error).__name__,
                     )
+                    continue
+                except Exception:
+                    logger.exception("Unexpected schedule parsing failure for queue %s", queue_code)
                     continue
 
                 old_schedule_data = await db.get_schedule(queue_code)
@@ -104,6 +110,7 @@ async def sender():
                             table = await sc.get_text_schedule(
                                 queue_code,
                                 new_schedule,
+                                changes=changes,
                             )
                             rich_message = InputRichMessage(
                                 blocks=[
@@ -130,6 +137,14 @@ async def sender():
                                 "Sent schedule-change notification for queue %s to user %s",
                                 queue_code,
                                 user_id,
+                            )
+                        except (TelegramNetworkError, TelegramRetryAfter, TelegramServerError) as error:
+                            failed += 1
+                            logger.warning(
+                                "Temporary Telegram send failure for queue %s to user %s (%s)",
+                                queue_code,
+                                user_id,
+                                type(error).__name__,
                             )
                         except Exception:
                             failed += 1

@@ -6,6 +6,9 @@ from zoneinfo import ZoneInfo
 import requests
 from aiogram.types import (
     InputRichBlockTable,
+    RichTextBold,
+    RichTextStrikethrough,
+    RichTextUnderline,
     RichBlockTableCell,
 )
 
@@ -101,6 +104,44 @@ def format_shutdown_hours(hours):
             f"🔴 {interval} ({format_duration(duration)})"
         )
     return "\n".join(formatted), total_minutes
+
+
+def format_changed_shutdown_hours(hours, change):
+    removed = set(change.get("removed", []))
+    added = set(change.get("added", []))
+    if not removed and not added:
+        return format_shutdown_hours(hours)
+
+    formatted = []
+    total_minutes = 0
+
+    for interval in sorted(removed):
+        duration = get_interval_duration_minutes(interval)
+        text = interval
+        if duration is not None:
+            text = f"{interval} ({format_duration(duration)})"
+        if formatted:
+            formatted.append("\n")
+        formatted.append(RichTextStrikethrough(text=text))
+
+    for interval in hours:
+        duration = get_interval_duration_minutes(interval)
+        text = interval
+        if duration is not None:
+            total_minutes += duration
+            text = f"{interval} ({format_duration(duration)})"
+
+        if formatted:
+            formatted.append("\n")
+        if interval in added:
+            formatted.extend([
+                "🟢 ",
+                RichTextUnderline(text=RichTextBold(text=text)),
+            ])
+        else:
+            formatted.append(f"🔴 {text}")
+
+    return formatted, total_minutes
 
 
 def normalize_schedule(queue_code: str, schedule_data):
@@ -245,7 +286,7 @@ async def update_schedule(queue_code: str):
     return normalized
 
 
-async def get_text_schedule(queue_code: str, schedule_data=None):
+async def get_text_schedule(queue_code: str, schedule_data=None, changes=None):
     if schedule_data is None:
         schedule_data = await update_schedule(queue_code)
     elif isinstance(schedule_data, str):
@@ -283,8 +324,15 @@ async def get_text_schedule(queue_code: str, schedule_data=None):
 
     today_hours = extract_shutdown_hours(today_data, queue_code)
     tomorrow_hours = extract_shutdown_hours(tomorrow_data, queue_code)
-    today_text, today_total_minutes = format_shutdown_hours(today_hours)
-    tomorrow_text, tomorrow_total_minutes = format_shutdown_hours(tomorrow_hours)
+    changes = changes or {}
+    today_text, today_total_minutes = format_changed_shutdown_hours(
+        today_hours,
+        changes.get(today_str, {}),
+    )
+    tomorrow_text, tomorrow_total_minutes = format_changed_shutdown_hours(
+        tomorrow_hours,
+        changes.get(tomorrow_str, {}),
+    )
 
     rows = [
         [
