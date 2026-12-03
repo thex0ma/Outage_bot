@@ -112,55 +112,79 @@ async def sender():
                     change_summary = "\n".join(notification_lines)
                     delivered = 0
                     failed = 0
+                    table = await sc.get_text_schedule(
+                        queue_code,
+                        new_schedule,
+                        changes=changes,
+                    )
+                    rich_message = InputRichMessage(
+                        blocks=[
+                            InputRichBlockSectionHeading(
+                                text="⚡ ГРАФІК ВІДКЛЮЧЕНЬ",
+                                size=2,
+                            ),
+                            InputRichBlockPullQuotation(
+                                text=(
+                                    f"Черга {queue_code} — графік успішно оновлено:\n"
+                                    f"{change_summary}"
+                                ),
+                            ),
+                            InputRichBlockDivider(),
+                            table,
+                        ]
+                    )
                     for user_id in user_ids:
-                        try:
-                            table = await sc.get_text_schedule(
-                                queue_code,
-                                new_schedule,
-                                changes=changes,
-                            )
-                            rich_message = InputRichMessage(
-                                blocks=[
-                                    InputRichBlockSectionHeading(
-                                        text="⚡ ГРАФІК ВІДКЛЮЧЕНЬ",
-                                        size=2,
-                                    ),
-                                    InputRichBlockPullQuotation(
-                                        text=(
-                                            f"Черга {queue_code} — графік успішно оновлено:\n"
-                                            f"{change_summary}"
-                                        ),
-                                    ),
-                                    InputRichBlockDivider(),
-                                    table,
-                                ]
-                            )
-                            await bot.send_rich_message(
-                                chat_id=user_id,
-                                rich_message=rich_message,
-                            )
+                        sent = False
+                        # При TelegramRetryAfter чекаємо вказаний час і повторюємо надсилання один раз.
+                        for attempt in range(2):
+                            try:
+                                await bot.send_rich_message(
+                                    chat_id=user_id,
+                                    rich_message=rich_message,
+                                )
+                                sent = True
+                                break
+                            except TelegramRetryAfter as error:
+                                if attempt == 1:
+                                    logger.warning(
+                                        "Telegram rate-limit retry failed for queue %s to user %s",
+                                        queue_code,
+                                        user_id,
+                                    )
+                                    break
+                                logger.warning(
+                                    "Telegram rate limit for queue %s to user %s; retrying after %s seconds",
+                                    queue_code,
+                                    user_id,
+                                    error.retry_after,
+                                )
+                                await asyncio.sleep(error.retry_after + 0.1)
+                            except (TelegramNetworkError, TelegramServerError) as error:
+                                logger.warning(
+                                    "Temporary Telegram send failure for queue %s to user %s (%s)",
+                                    queue_code,
+                                    user_id,
+                                    type(error).__name__,
+                                )
+                                break
+                            except Exception:
+                                logger.exception(
+                                    "Failed to send schedule-change notification for queue %s to user %s",
+                                    queue_code,
+                                    user_id,
+                                )
+                                break
+
+                        if sent:
                             delivered += 1
                             logger.debug(
                                 "Sent schedule-change notification for queue %s to user %s",
                                 queue_code,
                                 user_id,
                             )
-                        except (TelegramNetworkError, TelegramRetryAfter, TelegramServerError) as error:
+                        else:
                             failed += 1
-                            logger.warning(
-                                "Temporary Telegram send failure for queue %s to user %s (%s)",
-                                queue_code,
-                                user_id,
-                                type(error).__name__,
-                            )
-                        except Exception:
-                            failed += 1
-                            logger.exception(
-                                "Failed to send schedule-change notification for queue %s to user %s",
-                                queue_code,
-                                user_id,
-                            )
-                        await asyncio.sleep(0.5)
+                        await asyncio.sleep(0.04)
                     logger.info(
                         "Notification delivery for queue %s completed: sent=%s failed=%s",
                         queue_code,
