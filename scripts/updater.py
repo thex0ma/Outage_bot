@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 CHECK_INTERVAL_SECONDS = 120
 
 
+# Опитує графіки, оновлює кеш і надсилає користувачам сповіщення про зміни.
 async def sender():
     logger.info(
         "Schedule updater started; polling interval is %s seconds",
@@ -25,6 +26,7 @@ async def sender():
             # групуємо користувачів по чергах
             queues = defaultdict(list)
             for user_id, queue_code in users:
+                # Користувачі без вибраної черги не отримують оновлень.
                 if queue_code:
                     queues[queue_code].append(user_id)
 
@@ -37,6 +39,7 @@ async def sender():
             for queue_code, user_ids in queues.items():
                 try:
                     new_schedule = await sc.update_schedule(queue_code)
+                    # Порожня відповідь API не повинна затирати останній валідний кеш.
                     if not new_schedule:
                         logger.warning(
                             "Schedule API returned no data for queue %s; keeping cached schedule",
@@ -69,12 +72,14 @@ async def sender():
                 )
                 await db.set_queue_schedule(queue_code, new_schedule)
 
+                # Перший кеш лише створює базу порівняння, без зайвого сповіщення.
                 if not had_baseline:
                     logger.info(
                         "Initialized schedule cache for queue %s without sending notifications",
                         queue_code,
                     )
 
+                # Розсилаємо повідомлення лише коли порівняння знайшло відмінності.
                 if changes:
                     change_lines = []
                     notification_lines = []
@@ -89,10 +94,12 @@ async def sender():
                             )
                         )
                         notification_lines.append(f"{event_date}:")
+                        # Додає в текст сповіщення тільки наявні нові інтервали.
                         if change["added"]:
                             notification_lines.append(
                                 "Додано — " + ", ".join(change["added"])
                             )
+                        # Окремо вказує інтервали, які зникли з актуального графіка.
                         if change["removed"]:
                             notification_lines.append(
                                 "Забрано — " + ", ".join(change["removed"])

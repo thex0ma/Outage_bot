@@ -18,28 +18,37 @@ logger = logging.getLogger(__name__)
 KYIV_TZ = ZoneInfo("Europe/Kyiv")
 
 
+# Переводить час кожного log record у часовий пояс Києва.
 class KyivFormatter(logging.Formatter):
+    # Використовує київський час і підтримує заданий формат timestamp.
     def formatTime(self, record, datefmt=None):
         timestamp = datetime.fromtimestamp(record.created, KYIV_TZ)
+        # Формат за замовчуванням зберігає часовий пояс у ISO-поданні.
         if datefmt:
             return timestamp.strftime(datefmt)
         return timestamp.isoformat()
 
 
+# Прибирає повторювані transient-помилки polling і стисло позначає їх як warning.
 class TransientTelegramLogFilter(logging.Filter):
+    # Інші логери не змінюємо, щоб фільтр не впливав на логи застосунку.
     def filter(self, record):
+        # Обробляємо тільки штатні повідомлення polling від aiogram.
         if record.name != "aiogram.dispatcher":
             return True
 
         message = record.getMessage()
+        # Повідомлення про запланований retry не несе окремої інформації.
         if message.startswith("Sleep for ") and "try again" in message:
             return False
 
+        # Решту повідомлень dispatcher залишаємо без змін.
         if not message.startswith("Failed to fetch updates - "):
             return True
 
         error = record.args[0] if record.args else None
         error_type = type(error).__name__ if error is not None else ""
+        # Перетворюємо типові тимчасові помилки на короткий зрозумілий warning.
         if error_type == "TelegramRetryAfter":
             record.msg = "Telegram polling rate-limited; automatic retry scheduled"
         elif error_type == "TelegramServerError":
@@ -57,6 +66,7 @@ class TransientTelegramLogFilter(logging.Filter):
         return True
 
 
+# Реєструє маршрутизатори та завершує фоновий updater разом із polling.
 async def main():
     dp.include_router(dev_router)
     dp.include_router(router)
@@ -65,10 +75,12 @@ async def main():
     try:
         await dp.start_polling(bot)
     finally:
+        # Не залишаємо фонове оновлення працювати після зупинки polling.
         updater_task.cancel()
         await asyncio.gather(updater_task, return_exceptions=True)
         logger.info("Telegram polling stopped")
 
+# Налаштовує логування й запускає базу даних та основний цикл бота.
 if __name__ == "__main__":
     Path("logs").mkdir(parents=True, exist_ok=True)
     file_handler = RotatingFileHandler(
@@ -103,6 +115,7 @@ if __name__ == "__main__":
     try:
         asyncio.run(create_db())
         logger.info("Database initialized")
+        # Попереджає, що owner-only панель недоступна без OWNER_ID.
         if OWNER_ID is None:
             logger.warning(
                 "OWNER_ID is not configured; developer panel is disabled"

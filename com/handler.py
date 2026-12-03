@@ -14,9 +14,11 @@ from com.loader import OWNER_ID
 router = Router()
 logger = logging.getLogger(__name__)
 
+# Перевіряє вибрану чергу й записує реєстрацію або зміну вибору в лог.
 @router.callback_query(F.data.startswith('q'))
 async def queue_selection(callback: CallbackQuery):
     queue = callback.data[1:]
+    # Не приймаємо callback із чергою, якої немає серед доступних.
     if queue not in kb.queue_codes:
         logger.warning(
             "Rejected invalid queue selection from user %s",
@@ -35,6 +37,7 @@ async def queue_selection(callback: CallbackQuery):
     else:
         previous_queue = data[1]
         await db.set_user(callback.from_user.id, queue)
+        # Інформаційний запис потрібен лише коли користувач реально змінив чергу.
         if previous_queue != queue:
             logger.info(
                 "User %s changed queue from %s to %s",
@@ -51,6 +54,7 @@ async def queue_selection(callback: CallbackQuery):
     await callback.message.answer(f'Відтепер я буду сповіщати про відключення світла для черги {queue}')
     await callback.answer()
 
+# Показує стартове меню з додатковою кнопкою лише власнику бота.
 @router.message(CommandStart())
 async def start_command(message: Message):
     user_id = message.from_user.id
@@ -64,11 +68,13 @@ async def start_command(message: Message):
     await message.answer('Обери свою чергу та будь в курсі 💡', reply_markup=kb.queue)
     
     
+# Записує відкриття меню вибору черги, зберігаючи звичну відповідь користувачу.
 @router.message(F.text == '👥 Змінити чергу')
 async def show_schedule(message: Message):
     logger.info("User %s requested to change queue", message.from_user.id)
     await message.answer('Обери свою чергу та будь в курсі 💡', reply_markup=kb.queue)
 
+# Читає кеш графіка, оновлює застарілий формат і журналює джерело відповіді.
 @router.message(F.text == '⚡ Графік відключення світла')
 async def schedule_info(message: Message, bot: Bot):
     id = message.from_user.id
@@ -80,6 +86,7 @@ async def schedule_info(message: Message, bot: Bot):
         return
     else:
         queue = data[1]
+        # Відхиляємо збережене значення черги, яке більше не підтримується.
         if queue not in kb.queue_codes:
             logger.warning(
                 "User %s has unsupported saved queue %r",
@@ -95,6 +102,7 @@ async def schedule_info(message: Message, bot: Bot):
             cached = await db.get_schedule(queue)
             schedule_data = json.loads(cached[0]) if cached and cached[0] else None
 
+            # Вважаємо кеш актуальним лише за наявності непорожнього списку об'єктів.
             cache_is_normalized = (
                 isinstance(schedule_data, list)
                 and bool(schedule_data)
@@ -102,6 +110,7 @@ async def schedule_info(message: Message, bot: Bot):
                 if schedule_data is not None
                 else False
             )
+            # Старий, порожній або невідомий формат перевантажуємо з API.
             if not cache_is_normalized:
                 logger.info(
                     "Refreshing legacy or empty schedule cache for queue %s",
@@ -149,13 +158,16 @@ async def schedule_info(message: Message, bot: Bot):
         
 @router.message(F.text == '🔔 Нагадування')
 async def remind(message: Message):
+        # Фіксує відкриття розділу; відповідь функції не змінюється.
         logger.info("User %s opened the reminders feature", message.from_user.id)
         await message.answer('Ця функція ще в розробці 🔧\nСлідкуйте за оновленнями!')
 
 
+# Дозволяє відкрити developer panel тільки ідентифікованому власнику.
 @router.message(F.text == '🛠 Панель розробника')
 async def developer_panel(message: Message):
     user_id = message.from_user.id
+    # Забороняє доступ і коли власника не налаштовано, і для інших користувачів.
     if OWNER_ID is None or user_id != OWNER_ID:
         logger.warning(
             "User %s attempted to open the developer panel without authorization",
@@ -169,8 +181,10 @@ async def developer_panel(message: Message):
     await message.answer("Панель розробника поки в розробці 🛠")
 
 
+# Логує тип повідомлення, для якого не знайшлося відповідного хендлера.
 @router.message()
 async def log_unhandled_message(message: Message):
+    # У деяких типах update Telegram може не передати об'єкт відправника.
     user_id = message.from_user.id if message.from_user else "unknown"
     logger.debug(
         "Ignored unhandled message from user %s (content_type=%s)",
@@ -179,6 +193,7 @@ async def log_unhandled_message(message: Message):
     )
 
 
+# Логує callback, який не обробив жоден попередній callback handler.
 @router.callback_query()
 async def log_unhandled_callback(callback: CallbackQuery):
     logger.debug(
